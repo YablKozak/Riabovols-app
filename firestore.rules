@@ -1,0 +1,100 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: UID
+// Fields:
+//   - name: string
+//   - branch: string (znamyanska | ryashivska | portugalska)
+//   - role: string (child | parent | dog)
+//   - avatarUrl: string
+//   - notificationDaysBefore: number (default 3)
+//
+// Collection: messages
+// Document ID: auto-generated
+// Fields:
+//   - text: string (1-1000 chars) - The message content
+//   - senderId: string - UID of the sender
+//   - senderName: string - Name of the sender
+//   - createdAt: timestamp - Message timestamp
+//
+// Collection: constitution
+// Document ID: 'main'
+// Fields:
+//   - content: string - Markdown content
+//   - updatedBy: string - UID
+//   - updatedAt: timestamp
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ===============================================================
+    // Validation Functions
+    // ===============================================================
+    
+    function isValidMessage(data) {
+      return data.keys().hasAll(['text', 'senderId', 'senderName', 'createdAt', 'channel']) &&
+             data.keys().hasOnly(['text', 'senderId', 'senderName', 'createdAt', 'channel', 'senderAvatar']) &&
+             data.text is string && data.text.size() > 0 && data.text.size() <= 1000 &&
+             data.senderId == request.auth.uid &&
+             data.senderName is string &&
+             data.channel in ['kids', 'parents', 'znamyanska', 'ryashivska', 'portugalska'] &&
+             data.createdAt == request.time;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function canAccessChannel(channel) {
+      let user = getUserData();
+      return (channel == 'kids' && user.role == 'child') ||
+             (channel == 'parents' && user.role == 'parent') ||
+             (channel == user.branch);
+    }
+
+    function isValidConstitution(data) {
+      return data.keys().hasAll(['content', 'updatedBy', 'updatedAt']) &&
+             data.keys().hasOnly(['content', 'updatedBy', 'updatedAt']) &&
+             data.content is string && data.content.size() <= 50000 &&
+             data.updatedBy == request.auth.uid &&
+             data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+
+    match /messages/{messageId} {
+      allow read: if isAuthenticated() && canAccessChannel(resource.data.channel);
+      allow create: if isAuthenticated() && isValidMessage(request.resource.data) && canAccessChannel(request.resource.data.channel);
+      allow update, delete: if false;
+    }
+
+    match /constitution/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isValidConstitution(request.resource.data);
+    }
+    
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

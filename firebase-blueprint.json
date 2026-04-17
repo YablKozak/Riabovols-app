@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Family Member",
+      "description": "A member of the Organization of Six with branch and role details",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "birthday": { "type": "string", "format": "date" },
+        "branch": { "type": "string", "enum": ["znamyanska", "ryashivska", "portugalska"] },
+        "role": { "type": "string", "enum": ["child", "parent", "dog"] },
+        "avatarUrl": { "type": "string" },
+        "notificationDaysBefore": { "type": "number", "default": 3, "description": "How many days before a birthday to show a notification" }
+      },
+      "required": ["uid", "name", "birthday", "branch", "role"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "A message sent in a specific chat channel",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "channel": { "type": "string", "enum": ["kids", "parents", "znamyanska", "ryashivska", "portugalska"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["text", "senderId", "senderName", "channel", "createdAt"]
+    },
+    "Constitution": {
+      "title": "Constitution",
+      "description": "The rules of the Organization of Six",
+      "type": "object",
+      "properties": {
+        "content": { "type": "string", "description": "Markdown content of the constitution" },
+        "updatedBy": { "type": "string", "description": "UID of the user who last updated it" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["content", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "messages": {
+      "schema": "ChatMessage",
+      "description": "Real-time messages between siblings"
+    },
+    "constitution": {
+      "schema": "Constitution",
+      "description": "The shared constitutional document"
+    }
+  }
+}
